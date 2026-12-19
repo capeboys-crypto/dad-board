@@ -147,18 +147,37 @@ $('#links').innerHTML = CONFIG.links.map(l => {
 }).join('');
 
 /* ---------- agenda + countdowns (computed on the tablet) ---------- */
-tile('ag', 10 * 60e3, () => {
-  const t0 = startOfDay(new Date()), y = t0.getFullYear(), seen = new Set(), ev = [];
-  const add = e => { const k = e.name + ymd(e.date); if (!seen.has(k)) { seen.add(k); ev.push(e); } };
+// Google Calendar events, fetched by the proxy (see README). If anything goes wrong we just skip them.
+async function calendarEvents() {
+  if (!CONFIG.proxy) return [];
+  try {
+    const r = await fetch(CONFIG.proxy + '?cal=1');
+    if (!r.ok) return [];
+    return ((await r.json()).events || []).map(e => e.allDay
+      ? { name: e.name, allDay: true, from: parseYmd(e.start), to: parseYmd(e.end) }
+      : { name: e.name, allDay: false, from: new Date(e.start), to: new Date(e.end) });
+  } catch { return []; }
+}
+const clock12 = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
+tile('ag', 10 * 60e3, async () => {
+  const now = new Date(), t0 = startOfDay(now), y = t0.getFullYear(), seen = new Set(), ev = [];
+  const add = e => { const k = e.name + ymd(e.date) + (e.from && !e.allDay ? e.from.getTime() : ''); if (!seen.has(k)) { seen.add(k); ev.push(e); } };
   for (const yr of [y, y + 1]) {
-    holidays(yr).forEach(add);
-    CONFIG.events.forEach(e => add({ name: e.name, date: e.date.length > 5 ? parseYmd(e.date) : parseYmd(yr + '-' + e.date) }));
+    holidays(yr).forEach(h => add({ name: h.name, date: h.date, allDay: true }));
+    CONFIG.events.forEach(e => add({ name: e.name, date: e.date.length > 5 ? parseYmd(e.date) : parseYmd(yr + '-' + e.date), allDay: true }));
   }
-  const up = ev.filter(e => { const n = daysUntil(e.date); return n >= 0 && n <= 120; }).sort((a, b) => a.date - b.date);
+  for (const c of await calendarEvents()) {
+    if (c.allDay ? c.to <= t0 : c.to < now) continue; // already over
+    add({ ...c, date: c.from < t0 ? t0 : startOfDay(c.from) });
+  }
+  const up = ev.filter(e => { const n = daysUntil(e.date); return n >= 0 && n <= 120; })
+    .sort((a, b) => a.date - b.date || (b.allDay - a.allDay) || ((a.from || 0) - (b.from || 0)));
   const today = up.filter(e => daysUntil(e.date) === 0);
+  const when = e => e.allDay ? 'All day' : clock12(e.from) + (e.to - e.from > 0 ? ' – ' + clock12(e.to) : '');
   return `<div class="today">${calBox(t0)}<div><h2>Agenda</h2><small>${t0.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</small></div></div>
     ${today.length ? '' : '<small class="dim" style="margin-bottom:.3rem">Nothing else today</small>'}
-    <ul>${up.slice(0, 8).map(e => `<li>${calBox(e.date)}<div>${esc(e.name)}<br><small class="dim">${daysUntil(e.date) === 0 ? 'Today · ' : ''}All day</small></div></li>`).join('')}</ul>`;
+    <ul>${up.slice(0, 8).map(e => `<li>${calBox(e.date)}<div>${esc(e.name)}<br><small class="dim">${daysUntil(e.date) === 0 ? 'Today · ' : ''}${when(e)}</small></div></li>`).join('')}</ul>`;
 });
 tile('cd', 10 * 60e3, () => CONFIG.countdowns.map(c => {
   const n = daysUntil(nextDate(c.date));
@@ -187,27 +206,4 @@ tile('stk', 5 * 60e3, async () => {
       return `<tr><td>${esc(name)}</td><td class="${c.cls}">${c.ch >= 0 ? '▲' : '▼'} ${Math.abs(c.ch).toFixed(2)} (${c.sign}${c.pct.toFixed(2)}%)</td><td>${c.p.toFixed(2)}</td></tr>`;
     } catch { return `<tr><td>${esc(name)}</td><td class="dim">—</td><td></td></tr>`; }
   }));
-  return `<div class="row between" style="margin-bottom:.4rem"><h2>Stocks · today</h2><small class="dim">Change&nbsp;&nbsp;&nbsp;Last</small></div><table>${rows.join('')}</table>`;
-});
-tile('news', 15 * 60e3, async () => {
-  const xml = new DOMParser().parseFromString(await (await proxied(CONFIG.newsFeed)).text(), 'text/xml');
-  return [...xml.querySelectorAll('item')].slice(0, 10).map(it => {
-    const g = t => it.querySelector(t)?.textContent || '', src = g('source'), link = g('link');
-    let title = g('title'); if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
-    const when = new Date(g('pubDate')).toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' });
-    return `<a ${link.startsWith('https://') ? `href="${esc(link)}" target="_blank"` : ''}><b>${esc(title)}</b><small class="dim">${when} · ${esc(src)}</small></a>`;
-  }).join('');
-});
-
-/* ---------- always-on display behaviour ---------- */
-async function keepAwake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
-keepAwake();
-document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && keepAwake());
-// If opened in a normal browser tab, the first tap goes full screen
-document.addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); }, { once: true });
-function night() {
-  const h = new Date().getHours(), { from, to, dim } = CONFIG.night;
-  $('#dim').style.opacity = (from > to ? h >= from || h < to : h >= from && h < to) ? dim : 0;
-}
-night(); setInterval(night, 60e3);
-setTimeout(() => location.reload(), 6 * 3600e3); // fresh start every 6h (also picks up your edits)
+  return `<div class="row between" style="margin-bottom:.4rem"><h2>Stocks · today</h2><small class="dim">Change&nbsp;&nbsp;&nbsp;Last</small></div><table>${rows.join('')}
