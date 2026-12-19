@@ -21,7 +21,7 @@ async function proxied(url) {
 }
 
 function lineSvg(vals, { labels = false, stretch = false, zero = false } = {}) {
-  const w = labels ? 200 : 300, h = 100, pad = labels ? 18 : 2;
+  const w = 300, h = 100, pad = labels ? 18 : 2;
   let min = Math.min(...vals), max = Math.max(...vals);
   if (zero) { min = Math.min(min, 0); max = Math.max(max, 0); }
   const rng = max - min || 1, X = i => pad + i * (w - 2 * pad) / (vals.length - 1 || 1), Y = v => h - pad - (v - min) / rng * (h - 2 * pad);
@@ -57,11 +57,6 @@ const holidays = y => [
   ['Thanksgiving', nth(y, 10, 4, 4)], ['Christmas Eve', new Date(y, 11, 24)], ['Christmas Day', new Date(y, 11, 25)],
   ["New Year's Eve", new Date(y, 11, 31)],
 ].map(([name, date]) => ({ name, date }));
-function nextDate(spec) {
-  if (spec.length > 5) return parseYmd(spec);
-  const y = new Date().getFullYear(), d = parseYmd(y + '-' + spec);
-  return daysUntil(d) < 0 ? parseYmd(y + 1 + '-' + spec) : d;
-}
 console.assert(
   ymd(nth(2026, 10, 4, 4)) === '2026-11-26' && ymd(nth(2026, 4, 1, -1)) === '2026-05-25' &&
   ymd(nth(2026, 9, 1, 2)) === '2026-10-12' && ymd(easter(2026)) === '2026-04-05' && ymd(easter(2025)) === '2025-04-20',
@@ -80,23 +75,75 @@ function wxIcon(code, day = 1) {
   if (code <= 86) return '🌨️';
   return '⛈️';
 }
+const wxText = c => c === 0 ? 'Clear' : c === 1 ? 'Mostly clear' : c === 2 ? 'Partly cloudy' : c === 3 ? 'Cloudy' : c <= 48 ? 'Fog' :
+  c <= 55 ? 'Drizzle' : c <= 57 ? 'Freezing drizzle' : c <= 65 ? 'Rain' : c <= 67 ? 'Freezing rain' : c <= 77 ? 'Snow' :
+  c <= 82 ? 'Showers' : c <= 86 ? 'Snow showers' : 'Thunderstorms';
+const compass = deg => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+const hourIdx = (h, c) => Math.max(0, h.time.indexOf(c.time.slice(0, 13) + ':00'));
+const dayName = (s, i) => i === 0 ? 'Today' : parseYmd(s).toLocaleDateString('en-US', { weekday: 'short' });
+const radarSrc = () => `https://radar.weather.gov/ridge/standard/${CONFIG.radar}_loop.gif?t=${Math.floor(Date.now() / 3e5)}`;
+
+let wx; // latest forecast, shared by the tile and the close-up view
 tile('wx', 15 * 60e3, async () => {
   const u = `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.lat}&longitude=${CONFIG.lon}` +
-    '&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,weather_code,is_day' +
-    '&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=auto&forecast_days=6';
+    '&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m' +
+    '&hourly=temperature_2m,weather_code,is_day,precipitation_probability' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max' +
+    '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=8';
   const res = await fetch(u); if (!res.ok) throw Error('Weather error ' + res.status);
-  const { current: c, hourly: h, daily: d } = await res.json();
-  const i0 = Math.max(0, h.time.indexOf(c.time.slice(0, 13) + ':00')), idx = [0, 6, 12, 18, 24].map(k => i0 + k);
+  wx = await res.json();
+  const { current: c, hourly: h, daily: d } = wx;
+  const i0 = hourIdx(h, c), idx = [0, 6, 12, 18, 24].map(k => i0 + k);
   const hour = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric' });
   return `<div class="row"><span class="big">${wxIcon(c.weather_code, c.is_day)} ${r0(c.temperature_2m)}°</span>
-      <div><b>${esc(CONFIG.city)}</b><br><small>↑ ${r0(d.temperature_2m_max[0])}° Today<br>↓ ${r0(d.temperature_2m_min[0])}° Night</small></div></div>
-    <small class="dim" style="margin:.2rem 0 .6rem">Feels like ${r0(c.apparent_temperature)}°</small>
+      <div><b style="font-size:1.2rem">${esc(CONFIG.city)}</b><br><small>${wxText(c.weather_code)}<br>↑ ${r0(d.temperature_2m_max[0])}° &nbsp;↓ ${r0(d.temperature_2m_min[0])}°</small></div>
+      <small class="dim" style="margin-left:auto;align-self:flex-start">Details ›</small></div>
+    <small class="dim" style="margin:.3rem 0 .6rem">Feels like ${r0(c.apparent_temperature)}° · Rain ${d.precipitation_probability_max[0]}% · Wind ${r0(c.wind_speed_10m)} mph</small>
     <div class="ticks">${idx.map(i => `<span>${wxIcon(h.weather_code[i], h.is_day[i])}</span>`).join('')}</div>
     ${lineSvg(idx.map(i => h.temperature_2m[i]), { labels: true })}
     <div class="ticks">${idx.map((i, k) => `<small>${k ? hour(h.time[i]) : 'Now'}</small>`).join('')}</div>
-    <div class="days">${[1, 2, 3, 4].map(i => `<div><small>${parseYmd(d.time[i]).toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()}</small>
+    <div class="days">${[1, 2, 3, 4, 5].map(i => `<div><small>${dayName(d.time[i], i).toUpperCase()}</small>
       <span>${wxIcon(d.weather_code[i])}</span><small>${r0(d.temperature_2m_max[i])}° <span class="dim">${r0(d.temperature_2m_min[i])}°</span></small></div>`).join('')}</div>`;
 });
+
+// Radar tile: National Weather Service animated loop, refreshed every 5 minutes
+$('#radar').innerHTML = `<img alt="Weather radar" src="${radarSrc()}"><span>Radar · tap to enlarge</span>`;
+setInterval(() => { $('#radar img').src = radarSrc(); }, 5 * 60e3);
+
+// Close-up view: tap the weather or radar tile
+let wxdTimer;
+function openWx(toRadar) {
+  if (!wx) return;
+  const { current: c, hourly: h, daily: d } = wx, i0 = hourIdx(h, c), days = [0, 1, 2, 3, 4, 5, 6];
+  const t = s => new Date(s).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const lo = Math.min(...days.map(i => d.temperature_2m_min[i])), hi = Math.max(...days.map(i => d.temperature_2m_max[i])), span = hi - lo || 1;
+  const stats = [['Rain chance', d.precipitation_probability_max[0] + '%'], ['Humidity', c.relative_humidity_2m + '%'],
+    ['Wind', `${r0(c.wind_speed_10m)} mph ${compass(c.wind_direction_10m)}`], ['Gusts', r0(c.wind_gusts_10m) + ' mph'],
+    ['UV index', r0(d.uv_index_max[0])], ['Sunrise', t(d.sunrise[0])], ['Sunset', t(d.sunset[0])]];
+  $('#wxdBody').innerHTML = `
+    <div class="row" style="gap:1.2rem"><span style="font-size:4.5rem">${wxIcon(c.weather_code, c.is_day)}</span>
+      <div><div style="font-size:3.8rem;font-weight:300;line-height:1">${r0(c.temperature_2m)}°</div>
+      <div style="font-size:1.2rem">${wxText(c.weather_code)} · Feels like ${r0(c.apparent_temperature)}°</div>
+      <small class="dim">${esc(CONFIG.city)} · High ${r0(d.temperature_2m_max[0])}° · Low ${r0(d.temperature_2m_min[0])}°</small></div></div>
+    <div class="stats">${stats.map(([k, v]) => `<div><small class="dim">${k}</small><b>${v}</b></div>`).join('')}</div>
+    <h3>Next 24 hours</h3>
+    <div class="hourly">${Array.from({ length: 24 }, (_, k) => i0 + k).map(i => `<div><small>${i === i0 ? 'Now' : new Date(h.time[i]).toLocaleTimeString('en-US', { hour: 'numeric' })}</small>
+      <span>${wxIcon(h.weather_code[i], h.is_day[i])}</span><b>${r0(h.temperature_2m[i])}°</b><small class="rain">${h.precipitation_probability[i] ? h.precipitation_probability[i] + '%' : ''}</small></div>`).join('')}</div>
+    <h3>7 days</h3>
+    ${days.map(i => { const a = d.temperature_2m_min[i], b = d.temperature_2m_max[i];
+      return `<div class="day"><span>${dayName(d.time[i], i)}</span><span>${wxIcon(d.weather_code[i])}</span><span>${wxText(d.weather_code[i])}</span>
+        <small class="rain">${d.precipitation_probability_max[i] ? d.precipitation_probability_max[i] + '%' : ''}</small><span class="dim">${r0(a)}°</span>
+        <div class="bar"><i style="left:${(a - lo) / span * 100}%;width:${(b - a) / span * 100}%"></i></div><span>${r0(b)}°</span></div>`; }).join('')}
+    <h3>Radar</h3><img id="radarBig" class="radarBig" alt="Weather radar" src="${radarSrc()}">`;
+  $('#wxd').showModal();
+  $('#wxd').scrollTop = 0;
+  if (toRadar) $('#radarBig').scrollIntoView();
+  clearTimeout(wxdTimer); wxdTimer = setTimeout(() => $('#wxd').close(), 3 * 60e3); // don't cover the board forever
+}
+$('#wx').onclick = () => openWx(false);
+$('#radar').onclick = () => openWx(true);
+$('#wxdClose').onclick = () => $('#wxd').close();
+$('#wxd').onclick = e => { if (e.target.id === 'wxd') $('#wxd').close(); }; // tap outside to close
 
 /* ---------- to-do (saved on the tablet) ---------- */
 let todos = JSON.parse(localStorage.todos || '[]');
@@ -111,34 +158,18 @@ $('#todoL').onclick = e => { const d = e.target.dataset; if (d.del) { todos.spli
 $('#clearDone').onclick = () => { todos = todos.filter(t => !t.done); saveTodos(); };
 renderTodos();
 
-/* ---------- clocks ---------- */
-$('#aclk').innerHTML = `<svg viewBox="-50 -50 100 100">
-  ${Array.from({ length: 60 }, (_, i) => `<line y1="-46" y2="${i % 5 ? -44 : -41}" stroke="${i % 5 ? '#555' : '#ccc'}" stroke-width="${i % 5 ? .6 : 1.4}" transform="rotate(${i * 6})"/>`).join('')}
-  <line id="hH" y2="-24" stroke="#eee" stroke-width="2.5" stroke-linecap="round"/>
-  <line id="hM" y2="-36" stroke="#eee" stroke-width="1.6" stroke-linecap="round"/>
-  <line id="hS" y1="8" y2="-40" stroke="#8ab4f8" stroke-width=".8"/>
-  <circle r="1.8" fill="#8ab4f8"/></svg>`;
+/* ---------- clock ---------- */
 function tick() {
-  const n = new Date(), s = n.getSeconds(), m = n.getMinutes() + s / 60, h = n.getHours() % 12 + m / 60;
-  [['#hH', h * 30], ['#hM', m * 6], ['#hS', s * 6]].forEach(([id, deg]) => $(id).setAttribute('transform', `rotate(${deg})`));
-  CONFIG.clocks.slice(0, 3).forEach((c, i) => {
+  const n = new Date();
+  CONFIG.clocks.forEach((c, i) => {
+    const el = document.getElementById('c' + i); if (!el) return;
     let t; try { t = n.toLocaleTimeString('en-US', { timeZone: c.tz, hour: '2-digit', minute: '2-digit' }); } catch { t = '--:--'; }
-    document.getElementById('c' + i).innerHTML = `<div class="time">${t}</div><div class="city">${esc(c.city)}</div>`;
+    el.innerHTML = `<div class="time">${t}</div><div class="city">${esc(c.city)}</div>`;
   });
 }
 tick(); setInterval(tick, 1000);
 
-/* ---------- quote, connection, links ---------- */
-tile('quote', 10 * 60e3, () => {
-  const day = Math.floor((startOfDay(new Date()) - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
-  const [q, who] = CONFIG.quotes[day % CONFIG.quotes.length];
-  return `<div>“${esc(q)}”</div>${who ? `<small class="dim">— ${esc(who)}</small>` : ''}`;
-});
-tile('net', 30e3, () => {
-  const on = navigator.onLine, mb = navigator.connection?.downlink; // Chrome caps this estimate at 10
-  const word = !on ? 'Offline' : !mb ? 'Online' : mb >= 10 ? 'Super' : mb >= 5 ? 'Good' : mb >= 1.5 ? 'OK' : 'Slow';
-  return `<small class="dim">connection</small><div style="font-size:1.4rem">${on ? '✓' : '✕'}</div><b>${word}</b>${on && mb ? `<span>${mb >= 10 ? '10+' : mb} Mb/s</span>` : ''}`;
-});
+/* ---------- links ---------- */
 addEventListener('online', () => location.reload());
 $('#links').innerHTML = CONFIG.links.map(l => {
   try { const u = new URL(l.url); if (!/^https?:$/.test(u.protocol)) return '';
@@ -146,7 +177,7 @@ $('#links').innerHTML = CONFIG.links.map(l => {
   } catch { return ''; }
 }).join('');
 
-/* ---------- agenda + countdowns (computed on the tablet) ---------- */
+/* ---------- agenda (holidays computed on the tablet + Google Calendar) ---------- */
 // Google Calendar events, fetched by the proxy (see README). If anything goes wrong we just skip them.
 async function calendarEvents() {
   if (!CONFIG.proxy) return [];
@@ -179,11 +210,6 @@ tile('ag', 10 * 60e3, async () => {
     ${today.length ? '' : '<small class="dim" style="margin-bottom:.3rem">Nothing else today</small>'}
     <ul>${up.map(e => `<li>${calBox(e.date)}<div>${esc(e.name)}<br><small class="dim">${daysUntil(e.date) === 0 ? 'Today · ' : ''}${when(e)}</small></div></li>`).join('')}</ul>`;
 });
-tile('cd', 10 * 60e3, () => CONFIG.countdowns.map(c => {
-  const n = daysUntil(nextDate(c.date));
-  return n === 0 ? `<div class="center"><div class="name">${esc(c.name)}</div><div class="n" style="font-size:1.6rem">Today!</div></div>`
-    : `<div class="center"><div class="name">${esc(c.name)}</div><div><small class="dim">IN</small> <span class="n">${n}</span></div><small class="dim">${n === 1 ? 'DAY' : 'DAYS'}</small></div>`;
-}).join(''));
 
 /* ---------- markets + news (need the proxy) ---------- */
 const yahoo = async (sym, interval) => {
