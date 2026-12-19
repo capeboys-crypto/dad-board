@@ -7,12 +7,16 @@ A free wall dashboard for the Galaxy Tab A9+.
 **Everyday changes: tap the ⚙️ in the bottom-right corner of the board.**
 Change the weather city, world clocks, stocks, countdowns, calendar events, shortcut buttons, quotes and night dimming, then tap **Save**. These are saved on the tablet. If something goes wrong, use **Reset to original**.
 
-**Lots of changes at once, with ChatGPT or Claude (free versions are fine):**
-1. In ⚙️, open **Copy settings to ChatGPT / Claude** and tap **Copy**.
-2. Paste it into ChatGPT or Claude and say what you want, for example: *"Add Ford and Boeing stocks, remove Tesla, and add my anniversary on September 14 as a yearly countdown. Reply with only the updated settings."*
-3. Copy its answer, paste it into the same box (replacing what's there) and tap **Apply**.
+**Anything else (bigger text, colors, moving or removing tiles, new tiles), with Claude or ChatGPT (free is fine), right on the tablet:**
+1. Tap ⚙️, then **1. Copy for AI**.
+2. Open the Claude app (or ChatGPT), paste, and type what you want at the end. For example: *"Make the world clocks bigger and remove the search bar."*
+3. Tap the **copy button under the AI's reply**. Go back to the board, tap ⚙️ → **3. Paste reply** → **Apply**.
+4. Doesn't look right? Tell the AI what's wrong ("the clocks are cut off") and paste its new reply, or tap **Undo all AI changes**.
 
-**Bigger changes (new tiles, colors, layout), with ChatGPT or Claude:**
+These changes are saved on the tablet. **Copy for AI** also works as a backup: paste it into an email to yourself.
+If the board ever gets so messed up you can't reach ⚙️, open Chrome and go to `capeboys-crypto.github.io/dad-board/?safe`, then tap ⚙️ → **Reset to original**.
+
+**Permanent changes to the main page (rarely needed), with ChatGPT or Claude:**
 1. On github.com, open your `dad-board` repo → `index.html` → click the **Copy raw file** button (two overlapping squares).
 2. Paste it into Claude or ChatGPT: *"This is my dashboard web page. Please [make the clocks bigger / add a tile showing the Bears schedule / …]. Give me back the complete file."*
 3. Back on GitHub, click the **pencil ✏️** on `index.html`, select everything (Ctrl+A), paste the new version, then click **Commit changes**.

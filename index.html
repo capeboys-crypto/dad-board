@@ -114,7 +114,7 @@ dialog::backdrop{background:#000b}
 <body>
 <main id="grid">
   <section class="t" style="grid-area:wx" id="wx"></section>
-  <section class="t" style="grid-area:todo">
+  <section class="t" style="grid-area:todo" id="todo">
     <div class="row between"><h2>To-Do List</h2><button id="clearDone"><small>Clear done</small></button></div>
     <form id="todoF"><input id="todoIn" placeholder="New item…" autocomplete="off"></form>
     <ul id="todoL"></ul>
@@ -138,6 +138,11 @@ dialog::backdrop{background:#000b}
 <button id="gear" title="Settings">⚙️</button>
 <dialog id="set"><form id="setF">
   <h2>Board settings</h2>
+  <fieldset style="border-color:var(--accent)"><legend>✨ Change anything with Claude or ChatGPT</legend>
+    <p class="hint">1. Tap <b>Copy for AI</b>. &nbsp;2. Paste it into Claude or ChatGPT and type what you want at the end, e.g. "make the clocks bigger and remove the search bar". &nbsp;3. Tap the copy button under the AI's reply, come back here, tap <b>Paste reply</b>, then <b>Apply</b>.</p>
+    <textarea id="aiBox" rows="4" spellcheck="false" placeholder="The AI's reply goes here" style="font-family:monospace;font-size:.8rem"></textarea>
+    <div class="row" style="flex-wrap:wrap"><button type="button" class="btn primary" id="copyAI">1. Copy for AI</button><button type="button" class="btn" id="pasteAI">3. Paste reply</button><button type="button" class="btn primary" id="applyAI">Apply</button><button type="button" class="btn" id="clearCustom" style="margin-left:auto">Undo all AI changes</button></div>
+  </fieldset>
   <label>Weather city <span class="hint">City name only, like "Denver"</span><input name="city"></label>
   <fieldset><legend>World clocks</legend><div class="three"><input name="clock0"><input name="clock1"><input name="clock2"></div></fieldset>
   <label>Stocks <span class="hint">One per line: Name, TICKER (e.g. "Ford, F")</span><textarea name="stocks" rows="6"></textarea></label>
@@ -146,11 +151,6 @@ dialog::backdrop{background:#000b}
   <label>Shortcut buttons <span class="hint">One per line: Name, website (e.g. "Weather, weather.com")</span><textarea name="links" rows="4"></textarea></label>
   <label>Quotes <span class="hint">One per line: quote — author</span><textarea name="quotes" rows="5"></textarea></label>
   <fieldset><legend>Dim the screen at night</legend><div class="three"><label>From <input type="time" name="nightFrom"></label><label>Until <input type="time" name="nightTo"></label></div></fieldset>
-  <details><summary>Copy settings to ChatGPT / Claude</summary>
-    <p class="hint" style="margin:.5rem 0">1. Tap <b>Copy</b>. 2. Paste into ChatGPT or Claude and ask for what you want, e.g. "Add Ford stock and a countdown to my birthday on June 3. Reply with only the updated settings." 3. Paste its answer here, replacing everything, and tap <b>Apply</b>.</p>
-    <textarea id="json" rows="8" spellcheck="false" style="font-family:monospace;font-size:.8rem"></textarea>
-    <div class="row" style="margin-top:.5rem"><button type="button" class="btn" id="copyJson">Copy</button><button type="button" class="btn" id="applyJson">Apply</button></div>
-  </details>
   <div class="btns"><button type="button" class="btn" id="resetBtn" style="margin-right:auto">Reset to original</button><button type="button" class="btn" id="cancelBtn">Cancel</button><button class="btn primary" id="saveBtn">Save</button></div>
 </form></dialog>
 <div id="dim"></div>
@@ -303,7 +303,6 @@ $('#gear').onclick = () => {
     $('#cdRows').innerHTML = CONFIG.countdowns.map(dateRow).join('');
     $('#evRows').innerHTML = CONFIG.events.map(dateRow).join('');
   } catch (e) { console.warn(e); } // bad saved settings: still open, so Reset is reachable
-  $('#json').value = JSON.stringify(pick(CONFIG), null, 2);
   $('#set').showModal();
 };
 $('#set').onclick = e => {
@@ -311,13 +310,47 @@ $('#set').onclick = e => {
   if (e.target.classList.contains('del')) e.target.closest('.drow').remove();
 };
 $('#cancelBtn').onclick = () => $('#set').close();
-$('#resetBtn').onclick = () => { if (confirm('Put everything back to the original settings?')) { localStorage.removeItem('settings'); location.reload(); } };
-$('#copyJson').onclick = () => navigator.clipboard.writeText($('#json').value).then(() => alert('Copied! Now paste it into ChatGPT or Claude.'), () => { $('#json').select(); alert('Press and hold the text, then tap Copy.'); });
-$('#applyJson').onclick = () => {
-  const t = $('#json').value, json = t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1); // tolerate AI chatter around it
-  try { const s = JSON.parse(json); if (typeof s !== 'object' || !s) throw 0; saveAndReload({ ...pick(CONFIG), ...s }); }
-  catch { alert("That doesn't look like settings. Paste the AI's answer, from the first { to the last }."); }
+$('#resetBtn').onclick = () => { if (confirm('Put EVERYTHING back to the original board? (Settings and AI changes.)')) { localStorage.removeItem('settings'); localStorage.removeItem('customCode'); location.reload(); } };
+
+// AI round-trip: copy a self-contained brief, paste the AI's reply back. The reply's ```html block becomes
+// "custom code" added to the end of this page; its ```json block becomes the settings.
+const F = '```';
+const AI_GUIDE = `You are helping me customize my wall dashboard: one web page running full screen on my Samsung Galaxy Tab A9+ (landscape, about 1280x800). I'm not a programmer. I can't edit the page's main code, but it has a "custom code" box: HTML/CSS/JS I paste there is added to the end of the page. It also has a settings object.
+
+HOW TO REPLY: In a sentence or two, say what you changed. Then give:
+- the COMPLETE new custom code in ONE ${F}html block. It REPLACES my current custom code, so carry over everything from my current custom code that should stay.
+- the COMPLETE new settings in ONE ${F}json block, only if settings changed.
+I will paste your entire reply into my board, so no other code blocks, please.
+
+PAGE FACTS:
+- Dark theme. CSS variables: --bg --tile --fg --dim --accent --up --down. The root font size scales with the screen, so size things in rem.
+- Tiles are <section class="t" id="..."> inside <main id="grid">, which is a CSS grid:
+  grid-template-columns: 1.35fr 1.15fr 1fr 1fr 1fr 1.25fr .8fr;
+  grid-template-rows: 1fr .55fr .55fr 2.1fr;
+  grid-template-areas: "wx todo aclk lon tok quote net" "wx todo ny links links spx spx" "wx todo ny srch srch spx spx" "ag cd news news news stk stk";
+- Tile ids (grid-area name in brackets): #wx weather, #todo to-do list, #aclk analog clock, #c0 [lon] #c1 [tok] #c2 [ny] world clocks, #quote, #net connection, #links shortcut icons, #srch search bar, #spx S&P 500 chart, #ag agenda, #cd countdowns, #news headlines, #stk stocks.
+- To move, resize or remove tiles: override #grid's grid-template-areas/columns/rows in a <style>, and give removed tiles display:none. To add a tile: in a <script>, append <section class="t" id="NAME" style="grid-area:NAME"> to #grid and add NAME to grid-template-areas. Tiles render with innerHTML; the page re-renders most tiles on a timer, so restyle with CSS rather than editing their HTML.
+- JS globals you can use: CONFIG (the settings), $(selector), esc(text) to HTML-escape, tile(id, ms, asyncFn) which sets #id's HTML to what asyncFn returns, now and every ms. proxied(url) fetches through my proxy but ONLY for query1.finance.yahoo.com and news.google.com. Any other data must come from a free, no-key API that allows browser requests (CORS), like api.open-meteo.com.
+- Never hide or cover the gear button (#gear) or the settings dialog (#set); they are how I undo mistakes.
+- Settings keys: city, lat, lon (weather location), clocks [{city, tz}], stocks [[name, ticker]], countdowns and events [{name, date}] where date is "MM-DD" for every year or "YYYY-MM-DD" for once, links [{name, url}], quotes [[quote, author]], night {from, to, dim} (hours 0-23, dim 0-1).`;
+$('#copyAI').onclick = () => {
+  const text = `${AI_GUIDE}\n\nMY CURRENT SETTINGS:\n${F}json\n${JSON.stringify(pick(CONFIG), null, 2)}\n${F}\n\nMY CURRENT CUSTOM CODE:\n` +
+    (localStorage.customCode ? `${F}html\n${localStorage.customCode}\n${F}` : '(none yet)') + '\n\nWHAT I WANT: ';
+  navigator.clipboard.writeText(text).then(() => alert('Copied! Paste it into Claude or ChatGPT, then type what you want at the end.'),
+    () => { $('#aiBox').value = text; $('#aiBox').select(); alert('Press and hold the highlighted text and tap Copy.'); });
 };
+$('#pasteAI').onclick = () => navigator.clipboard.readText().then(t => { $('#aiBox').value = t; }, () => alert('Press and hold the box and tap Paste.'));
+$('#applyAI').onclick = () => {
+  const t = $('#aiBox').value, html = t.match(/```html[^\n]*\n([\s\S]*?)```/), json = t.match(/```json[^\n]*\n([\s\S]*?)```/);
+  let s = null;
+  try { if (json) s = JSON.parse(json[1]); else if (!html && t.trim().startsWith('{')) s = JSON.parse(t.trim()); }
+  catch { return alert("The settings part of that reply isn't valid. Ask the AI: \"Your settings had an error, please send them again.\""); }
+  if (!html && !s) return alert("I couldn't find any changes in that. In Claude or ChatGPT, use the copy button under the reply (not just selecting text), then paste here.");
+  if (html) localStorage.customCode = html[1].trim();
+  if (s && typeof s === 'object') localStorage.settings = JSON.stringify(pick({ ...pick(CONFIG), ...s }));
+  location.reload();
+};
+$('#clearCustom').onclick = () => { if (confirm('Undo all changes made with AI? (Your settings stay.)')) { localStorage.removeItem('customCode'); location.reload(); } };
 $('#setF').onsubmit = async e => {
   e.preventDefault();
   const f = e.target.elements, btn = $('#saveBtn');
@@ -483,6 +516,11 @@ function night() {
 }
 night(); setInterval(night, 60e3);
 setTimeout(() => location.reload(), 6 * 3600e3); // fresh start every 6h (also picks up your edits)
+
+// Custom code from the AI box runs last. Add ?safe to the address to skip it.
+if (localStorage.customCode && !location.search.includes('safe')) {
+  try { document.body.append(document.createRange().createContextualFragment(localStorage.customCode)); } catch (e) { console.warn('custom code', e); }
+}
 </script>
 </body>
 </html>
