@@ -35,7 +35,7 @@ const CONFIG = {
     ['Well done is better than well said.', 'Benjamin Franklin'],
     ['Happiness is not something ready made. It comes from your own actions.', 'Dalai Lama'],
   ],
-  proxy: '', // your Cloudflare Worker URL, e.g. 'https://dad-board.yourname.workers.dev' (needed for stocks + news)
+  proxy: 'https://dad-board.capeboys.workers.dev', // Cloudflare Worker: stocks, news and Google Calendar
   night: { from: 23, to: 6, dim: 0.85 }, // dim the screen 11pm–6am
 };
 /* ================================================= */
