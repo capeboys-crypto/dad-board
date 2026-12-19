@@ -7,7 +7,12 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <title>Dad's Board</title>
-<link rel="stylesheet" href="style.css">
+<script>
+// Always load the newest files. (GitHub otherwise lets browsers reuse old copies for 10 minutes,
+// which can mix old and new files right after a change and break the board.)
+const V = Date.now();
+document.write(`<link rel="stylesheet" href="style.css?v=${V}">`);
+</script>
 </head>
 <body>
 <main id="grid">
@@ -31,7 +36,6 @@
 <dialog id="wxd"><button id="wxdClose" class="close" aria-label="Close">✕</button><div id="wxdBody"></div></dialog>
 <div id="dim"></div>
 
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script>document.write(`<script src="config.js?v=${V}"><\/script><script src="app.js?v=${V}"><\/script>`);</script>
 </body>
 </html>
