@@ -177,11 +177,11 @@ tile('ag', 10 * 60e3, async () => {
   const when = e => e.allDay ? 'All day' : clock12(e.from) + (e.to - e.from > 0 ? ' – ' + clock12(e.to) : '');
   return `<div class="today">${calBox(t0)}<div><h2>Agenda</h2><small>${t0.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</small></div></div>
     ${today.length ? '' : '<small class="dim" style="margin-bottom:.3rem">Nothing else today</small>'}
-    <ul>${up.slice(0, 8).map(e => `<li>${calBox(e.date)}<div>${esc(e.name)}<br><small class="dim">${daysUntil(e.date) === 0 ? 'Today · ' : ''}${when(e)}</small></div></li>`).join('')}</ul>`;
+    <ul>${up.map(e => `<li>${calBox(e.date)}<div>${esc(e.name)}<br><small class="dim">${daysUntil(e.date) === 0 ? 'Today · ' : ''}${when(e)}</small></div></li>`).join('')}</ul>`;
 });
 tile('cd', 10 * 60e3, () => CONFIG.countdowns.map(c => {
   const n = daysUntil(nextDate(c.date));
-  return n === 0 ? `<div class="center"><div class="name">${esc(c.name)}</div><div class="n" style="font-size:2.4rem">Today!</div></div>`
+  return n === 0 ? `<div class="center"><div class="name">${esc(c.name)}</div><div class="n" style="font-size:1.6rem">Today!</div></div>`
     : `<div class="center"><div class="name">${esc(c.name)}</div><div><small class="dim">IN</small> <span class="n">${n}</span></div><small class="dim">${n === 1 ? 'DAY' : 'DAYS'}</small></div>`;
 }).join(''));
 

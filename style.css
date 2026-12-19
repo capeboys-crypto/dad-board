@@ -10,8 +10,8 @@ button{background:none;border:0;color:var(--dim);font:inherit;cursor:pointer}
   grid-template-areas:
     "wx todo aclk lon  tok  quote net"
     "wx todo ny   links links spx spx"
-    "wx todo ny   srch srch spx   spx"
-    "ag cd   news news news stk   stk"}
+    "wx cd   ny   srch srch spx   spx"
+    "ag ag   news news news stk   stk"}
 .t{background:var(--tile);border-radius:.35rem;padding:.8rem;overflow:hidden;display:flex;flex-direction:column;min-height:0;min-width:0}
 .center{align-items:center;justify-content:center;text-align:center}
 h2{font-size:1.15rem;font-weight:500}
@@ -60,16 +60,16 @@ h2,button{white-space:nowrap}
 .cal{width:2.6rem;border:2px solid #ddd;border-radius:.3rem;text-align:center;line-height:1.05;flex:none;padding-bottom:.1rem}
 .cal small{display:block;background:#ddd;color:#111;font-size:.6rem;font-weight:700;text-transform:uppercase}
 .cal b{font-size:1.1rem}
-#ag ul{list-style:none;overflow:hidden}
+#ag ul{list-style:none;overflow-y:auto;flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;align-content:start;column-gap:1rem;overscroll-behavior:contain}
 #ag li{display:flex;gap:.6rem;align-items:center;padding:.3rem 0}
 #ag li .cal{width:2rem;border-width:1.5px}
 #ag li .cal b{font-size:.9rem}
 #ag li div:last-child{border-left:2px solid #e0a030;padding-left:.5rem;line-height:1.2}
 
 /* countdowns */
-#cd{justify-content:space-around}
-#cd .n{font-size:4.2rem;font-weight:300;line-height:1}
-#cd .name{font-size:1.4rem}
+#cd{flex-direction:row;justify-content:space-around;align-items:center;padding:.4rem}
+#cd .n{font-size:2.3rem;font-weight:300;line-height:1}
+#cd .name{font-size:.95rem}
 
 /* news */
 #news{display:block;column-count:2;column-gap:1.4rem}
