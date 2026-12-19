@@ -3,7 +3,7 @@ const CONFIG = {
   city: 'Evansville', lat: 37.96, lon: -87.64, // ZIP 47712
   radar: 'KVWX', // National Weather Service radar station (Evansville)
   clocks: [
-    { city: 'New York', tz: 'America/New_York' },
+    { city: 'Evansville', tz: 'America/Chicago' },
   ],
   links: [
     { name: 'YouTube', url: 'https://youtube.com' },
