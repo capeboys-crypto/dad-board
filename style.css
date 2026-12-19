@@ -1,0 +1,84 @@
+:root{--bg:#111;--tile:#1f1f1f;--fg:#eee;--dim:#9a9a9a;--accent:#8ab4f8;--up:#5cc26a;--down:#ef5350}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:min(2vh,1.25vw)}
+body{background:var(--bg);color:var(--fg);font-family:Roboto,"Segoe UI",system-ui,sans-serif;height:100vh;overflow:hidden;padding:.4rem}
+a{color:inherit;text-decoration:none}
+button{background:none;border:0;color:var(--dim);font:inherit;cursor:pointer}
+#grid{height:100%;display:grid;gap:.4rem;
+  grid-template-columns:1.35fr 1.15fr 1fr 1fr 1fr 1.25fr .8fr;
+  grid-template-rows:1fr .55fr .55fr 2.1fr;
+  grid-template-areas:
+    "wx todo aclk lon  tok  quote net"
+    "wx todo ny   links links spx spx"
+    "wx todo ny   srch srch spx   spx"
+    "ag cd   news news news stk   stk"}
+.t{background:var(--tile);border-radius:.35rem;padding:.8rem;overflow:hidden;display:flex;flex-direction:column;min-height:0;min-width:0}
+.center{align-items:center;justify-content:center;text-align:center}
+h2{font-size:1.15rem;font-weight:500}
+small{font-size:.8rem}
+.dim{color:var(--dim)} .up{color:var(--up)} .down{color:var(--down)}
+.row{display:flex;align-items:center;gap:.6rem}
+.between{justify-content:space-between}
+svg.chart{width:100%;flex:1;min-height:0;color:#ccc;overflow:visible}
+svg.chart text{fill:#bbb;font-size:13px}
+h2,button{white-space:nowrap}
+
+/* weather */
+#wx .big{font-size:2.6rem;font-weight:300;line-height:1;white-space:nowrap}
+#wx .ticks{display:flex;justify-content:space-between;padding:0 .2rem;font-size:1.1rem}
+#wx .ticks small{font-size:.7rem;color:var(--dim)}
+#wx .days{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;border-top:1px solid #333;padding-top:.4rem;gap:.2rem}
+#wx .days div{display:flex;flex-direction:column;gap:.15rem;font-size:1.1rem}
+
+/* todo */
+#todoF input,#srch input{width:100%;background:none;border:0;border-bottom:1px solid #555;color:var(--fg);font:inherit;padding:.4rem 0;outline:none}
+#todoL{list-style:none;overflow:auto;margin-top:.4rem}
+#todoL li{display:flex;align-items:center;justify-content:space-between;padding:.45rem 0;border-bottom:1px solid #2c2c2c}
+#todoL label{display:flex;gap:.5rem;align-items:center;flex:1}
+#todoL input{width:1.1rem;height:1.1rem;accent-color:var(--accent)}
+#todoL .done label{color:var(--dim);text-decoration:line-through}
+
+/* clocks */
+.clock .time{font-size:2.1rem;white-space:nowrap}
+.clock .city{font-size:1.4rem;color:var(--accent)}
+#aclk svg{height:100%;width:100%}
+
+/* quote / net */
+#quote{justify-content:center;font-size:1rem;line-height:1.35}
+#quote small{text-align:right;margin-top:.4rem}
+#net b{font-size:1.4rem;text-transform:uppercase}
+
+/* links / search */
+#links{flex-direction:row;align-items:center;justify-content:space-around}
+#links img{width:2.8rem;height:2.8rem;border-radius:50%;background:#333;padding:.5rem}
+#srch{justify-content:center}
+#srch form{background:#eee;border-radius:2rem;padding:.2rem 1.2rem}
+#srch input{color:#222;border:0}
+
+/* agenda */
+#ag .today{display:flex;gap:.7rem;align-items:center;margin-bottom:.6rem}
+.cal{width:2.6rem;border:2px solid #ddd;border-radius:.3rem;text-align:center;line-height:1.05;flex:none;padding-bottom:.1rem}
+.cal small{display:block;background:#ddd;color:#111;font-size:.6rem;font-weight:700;text-transform:uppercase}
+.cal b{font-size:1.1rem}
+#ag ul{list-style:none;overflow:hidden}
+#ag li{display:flex;gap:.6rem;align-items:center;padding:.3rem 0}
+#ag li .cal{width:2rem;border-width:1.5px}
+#ag li .cal b{font-size:.9rem}
+#ag li div:last-child{border-left:2px solid #e0a030;padding-left:.5rem;line-height:1.2}
+
+/* countdowns */
+#cd{justify-content:space-around}
+#cd .n{font-size:4.2rem;font-weight:300;line-height:1}
+#cd .name{font-size:1.4rem}
+
+/* news */
+#news{display:block;column-count:2;column-gap:1.4rem}
+#news a{display:block;break-inside:avoid;margin-bottom:.75rem;line-height:1.3}
+#news b{font-weight:400;font-size:.95rem;display:block}
+
+/* stocks */
+#stk table{width:100%;border-collapse:collapse;font-size:.9rem}
+#stk td{padding:.2rem 0;white-space:nowrap}
+#stk td+td{text-align:right}
+
+#dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2s}

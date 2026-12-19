@@ -1,42 +1,48 @@
 # Dad's Board
 
-A free wall dashboard for the Galaxy Tab A9+.
+A free wall dashboard for the Galaxy Tab A9+, at **https://capeboys-crypto.github.io/dad-board/**
 
-## Changing your board
+## What's in here
+| File | What it is | When you'd change it |
+|---|---|---|
+| `config.js` | Your settings: city, clocks, stocks, countdowns, events, links, quotes, night dimming | **Most changes** |
+| `style.css` | Colors, text sizes, layout | Making things bigger, smaller, different colors, or moved around |
+| `app.js` | How each tile works | Adding new kinds of tiles (Claude will tell you) |
+| `index.html` | The list of tiles on the page | Adding or removing tiles (Claude will tell you) |
 
-**Everyday changes: tap the ⚙️ in the bottom-right corner of the board.**
-Change the weather city, world clocks, stocks, countdowns, calendar events, shortcut buttons, quotes and night dimming, then tap **Save**. These are saved on the tablet. If something goes wrong, use **Reset to original**.
+## How to change the board with Claude
 
-**Anything else (bigger text, colors, moving or removing tiles, new tiles), with Claude or ChatGPT (free is fine), right on the tablet:**
-1. Tap ⚙️, then **1. Copy for AI**.
-2. Open the Claude app (or ChatGPT), paste, and type what you want at the end. For example: *"Make the world clocks bigger and remove the search bar."*
-3. Tap the **copy button under the AI's reply**. Go back to the board, tap ⚙️ → **3. Paste reply** → **Apply**.
-4. Doesn't look right? Tell the AI what's wrong ("the clocks are cut off") and paste its new reply, or tap **Undo all AI changes**.
+**1. Start a chat in Claude and paste this first message:**
 
-These changes are saved on the tablet. **Copy for AI** also works as a backup: paste it into an email to yourself.
-If the board ever gets so messed up you can't reach ⚙️, open Chrome and go to `capeboys-crypto.github.io/dad-board/?safe`, then tap ⚙️ → **Reset to original**.
+```
+I have a dashboard web page on my Samsung tablet, hosted on GitHub Pages from my repo "dad-board". I'm not a programmer. You can't change GitHub yourself, so I'll copy your changes in by hand.
+The files are: config.js (settings), style.css (look and layout), app.js (tile logic), index.html (the tiles on the page).
+Here is my config.js. If you need another file to make a change, ask me and I'll paste it.
+When you give me a change:
+- Tell me which file(s) to replace.
+- Give me the COMPLETE new contents of each file in its own code block. Never send only part of a file.
+- Keep it working. Don't remove things I didn't ask to remove.
 
-**Permanent changes to the main page (rarely needed), with ChatGPT or Claude:**
-1. On github.com, open your `dad-board` repo → `index.html` → click the **Copy raw file** button (two overlapping squares).
-2. Paste it into Claude or ChatGPT: *"This is my dashboard web page. Please [make the clocks bigger / add a tile showing the Bears schedule / …]. Give me back the complete file."*
-3. Back on GitHub, click the **pencil ✏️** on `index.html`, select everything (Ctrl+A), paste the new version, then click **Commit changes**.
-4. Wait about a minute, then close and reopen the board on the tablet.
-If it breaks, GitHub keeps every version: open **History** on the file to go back. If the AI's answer cuts off partway, ask it to "continue" and paste both parts together.
+[paste config.js here]
+```
 
-## 1. Put it online (free, GitHub Pages)
-1. Create a GitHub repo and upload `index.html`, `manifest.json`, `icon.svg`, `icon-192.png` and `icon-512.png`.
-2. Go to Settings → Pages → Deploy from branch → `main` / root.
-3. The board will be at `https://<you>.github.io/<repo>/`.
+To get `config.js` (or any file): on github.com, open **dad-board**, click the file, and click the **copy icon** (two overlapping squares, top right of the file).
 
-## 2. Stocks + news proxy (free, Cloudflare Workers, ~5 min)
-Weather, clocks, agenda, countdowns and to-do work without it.
-1. Sign up at dash.cloudflare.com → Workers & Pages → Create → Worker.
-2. Replace the code with `worker.js` and click Deploy.
-3. Copy the worker URL into `proxy: '...'` in `index.html`.
+**2. Ask for what you want**, e.g. *"Add Ford stock and remove Tesla"*, *"Add my anniversary Sept 14 as a countdown"* or *"Make the clocks bigger."*
 
-## 3. Set up the tablet
-1. Open the board URL in Chrome → ⋮ → **Add to Home screen** → **Install**. Launch it from the new icon to get full screen.
-2. Settings → About tablet → Software information → tap **Build number** 7 times. Then Settings → Developer options → **Stay awake** ON. Keep the tablet plugged in.
-3. Optional: Settings → Security → **Pin windows**, so nobody swipes out of it by accident.
+**3. Put Claude's change into GitHub:**
+1. Click the copy button on Claude's code block.
+2. On github.com, open that file and click the **pencil ✏️** (Edit).
+3. Select everything (**Ctrl+A**), paste (**Ctrl+V**), and click the green **Commit changes** button twice.
+4. If Claude changed more than one file, repeat for each one.
 
-Edits go live when the board reloads. It reloads itself every 6 hours, or you can close and reopen the app.
+**4. See it on the tablet:** wait about 2–5 minutes, then close the Board app (swipe it away in recent apps) and open it again. It also refreshes by itself every 6 hours.
+
+**Something broke?** On github.com, open the file → **History** → pick the version from before → copy it → paste it back with the pencil, the same way as above. Or tell Claude what went wrong and paste its fix.
+
+---
+
+## Setup notes (already done unless starting over)
+- **Hosting:** GitHub repo → Settings → Pages → Deploy from branch `main` / root.
+- **Stocks + news proxy (free Cloudflare Worker):** deploy `worker.js` at dash.cloudflare.com → Workers & Pages, then put its URL in `proxy:` in `config.js`.
+- **Tablet:** open the site in Chrome → ⋮ → Add to home screen → **Install**. Then Settings → About tablet → Software information → tap Build number 7 times, and in Developer options turn on **Stay awake**. Keep it plugged in.
