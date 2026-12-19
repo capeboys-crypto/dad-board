@@ -22,6 +22,7 @@ When you give me a change:
 - Tell me which file(s) to replace.
 - Give me the COMPLETE new contents of each file in its own code block. Never send only part of a file.
 - Keep it working. Don't remove things I didn't ask to remove.
+- app.js is long. If you can't fit the whole file in one reply, tell me instead of cutting it off. A cut-off file breaks the whole board.
 
 [paste config.js here]
 ```
