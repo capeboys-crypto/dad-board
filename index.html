@@ -91,6 +91,23 @@ h2,button{white-space:nowrap}
 #stk td{padding:.2rem 0;white-space:nowrap}
 #stk td+td{text-align:right}
 
+/* settings */
+#gear{position:fixed;right:.5rem;bottom:.4rem;font-size:1.5rem;opacity:.35;z-index:2}
+dialog{margin:auto;width:min(60rem,94vw);max-height:92vh;background:#1f1f1f;color:var(--fg);border:0;border-radius:.6rem;padding:1.4rem 1.4rem 0}
+dialog::backdrop{background:#000b}
+#setF{display:grid;gap:1rem}
+#setF label,#setF fieldset{display:grid;gap:.3rem}
+#setF fieldset{border:1px solid #333;border-radius:.4rem;padding:.6rem .8rem;gap:.5rem}
+#setF input:not([type=checkbox]),#setF textarea{background:#111;color:var(--fg);border:1px solid #444;border-radius:.3rem;padding:.5rem;font:inherit;width:100%}
+#setF textarea{min-height:6rem}
+#setF .hint{color:var(--dim);font-size:.8rem}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem}
+.drow{display:grid;grid-template-columns:1fr 11rem auto auto;gap:.5rem;align-items:center}
+#setF .drow label{display:flex;gap:.3rem;white-space:nowrap}
+.btns{display:flex;gap:.8rem;justify-content:flex-end;position:sticky;bottom:0;background:#1f1f1f;padding:.8rem 0}
+.btn{background:#333;color:var(--fg);padding:.6rem 1.4rem;border-radius:.4rem}
+.btn.primary{background:var(--accent);color:#111}
+
 #dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 2s}
 </style>
 </head>
@@ -118,6 +135,24 @@ h2,button{white-space:nowrap}
   <section class="t" style="grid-area:news" id="news"></section>
   <section class="t" style="grid-area:stk" id="stk"></section>
 </main>
+<button id="gear" title="Settings">⚙️</button>
+<dialog id="set"><form id="setF">
+  <h2>Board settings</h2>
+  <label>Weather city <span class="hint">City name only, like "Denver"</span><input name="city"></label>
+  <fieldset><legend>World clocks</legend><div class="three"><input name="clock0"><input name="clock1"><input name="clock2"></div></fieldset>
+  <label>Stocks <span class="hint">One per line: Name, TICKER (e.g. "Ford, F")</span><textarea name="stocks" rows="6"></textarea></label>
+  <fieldset><legend>Countdowns</legend><div id="cdRows"></div><button type="button" class="btn" data-add="cdRows">+ Add countdown</button></fieldset>
+  <fieldset><legend>Calendar events <span class="hint">(holidays are added automatically)</span></legend><div id="evRows"></div><button type="button" class="btn" data-add="evRows">+ Add event</button></fieldset>
+  <label>Shortcut buttons <span class="hint">One per line: Name, website (e.g. "Weather, weather.com")</span><textarea name="links" rows="4"></textarea></label>
+  <label>Quotes <span class="hint">One per line: quote — author</span><textarea name="quotes" rows="5"></textarea></label>
+  <fieldset><legend>Dim the screen at night</legend><div class="three"><label>From <input type="time" name="nightFrom"></label><label>Until <input type="time" name="nightTo"></label></div></fieldset>
+  <details><summary>Copy settings to ChatGPT / Claude</summary>
+    <p class="hint" style="margin:.5rem 0">1. Tap <b>Copy</b>. 2. Paste into ChatGPT or Claude and ask for what you want, e.g. "Add Ford stock and a countdown to my birthday on June 3. Reply with only the updated settings." 3. Paste its answer here, replacing everything, and tap <b>Apply</b>.</p>
+    <textarea id="json" rows="8" spellcheck="false" style="font-family:monospace;font-size:.8rem"></textarea>
+    <div class="row" style="margin-top:.5rem"><button type="button" class="btn" id="copyJson">Copy</button><button type="button" class="btn" id="applyJson">Apply</button></div>
+  </details>
+  <div class="btns"><button type="button" class="btn" id="resetBtn" style="margin-right:auto">Reset to original</button><button type="button" class="btn" id="cancelBtn">Cancel</button><button class="btn primary" id="saveBtn">Save</button></div>
+</form></dialog>
 <div id="dim"></div>
 
 <script>
@@ -162,6 +197,9 @@ const CONFIG = {
   night: { from: 23, to: 6, dim: 0.85 }, // dim the screen 11pm–6am
 };
 /* ================================================= */
+// Changes made with the on-screen ⚙️ settings are saved on the tablet and override the values above (except proxy).
+const SETTING_KEYS = ['city', 'lat', 'lon', 'clocks', 'stocks', 'countdowns', 'events', 'links', 'quotes', 'night'];
+try { const s = JSON.parse(localStorage.settings || '{}'); SETTING_KEYS.forEach(k => { if (k in s) CONFIG[k] = s[k]; }); } catch {}
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -233,6 +271,76 @@ console.assert(
 
 const calBox = d => `<div class="cal"><small>${d.toLocaleDateString('en-US', { month: 'short' })}</small><b>${d.getDate()}</b></div>`;
 
+/* ---------- on-screen settings (wired up first so ⚙️ works even if a tile breaks) ---------- */
+const pick = o => Object.fromEntries(SETTING_KEYS.filter(k => k in o).map(k => [k, o[k]]));
+const lines = s => s.split('\n').map(l => l.trim()).filter(Boolean);
+const splitLast = (l, sep) => { const i = l.lastIndexOf(sep); return i < 0 ? [l, ''] : [l.slice(0, i).trim(), l.slice(i + sep.length).trim()]; };
+const dateRow = (e = {}) => {
+  const d = !e.date ? '' : e.date.length > 5 ? e.date : new Date().getFullYear() + '-' + e.date;
+  return `<div class="drow"><input class="dn" placeholder="Name" value="${esc(e.name || '')}"><input class="dd" type="date" value="${d}">
+    <label><input class="dy" type="checkbox" ${e.date?.length === 5 ? 'checked' : ''}> every year</label><button type="button" class="del">✕</button></div>`;
+};
+const readRows = id => [...document.querySelectorAll(`#${id} .drow`)].map(r => {
+  const name = r.querySelector('.dn').value.trim(), d = r.querySelector('.dd').value;
+  return name && d ? { name, date: r.querySelector('.dy').checked ? d.slice(5) : d } : null;
+}).filter(Boolean);
+async function geo(q) {
+  const j = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(q))).json();
+  if (!j.results) throw Error(`Couldn't find "${q}". Try just the city name, like "Denver".`);
+  return j.results[0];
+}
+const hh = h => String(h).padStart(2, '0') + ':00';
+function saveAndReload(s) { localStorage.settings = JSON.stringify(pick(s)); location.reload(); }
+$('#gear').onclick = () => {
+  const f = $('#setF').elements;
+  try {
+    f.city.value = CONFIG.city;
+    CONFIG.clocks.forEach((c, i) => { if (f['clock' + i]) f['clock' + i].value = c.city; });
+    f.stocks.value = CONFIG.stocks.map(([n, t]) => `${n}, ${t}`).join('\n');
+    f.links.value = CONFIG.links.map(l => `${l.name}, ${l.url.replace(/^https:\/\//, '')}`).join('\n');
+    f.quotes.value = CONFIG.quotes.map(([q, w]) => w ? `${q} — ${w}` : q).join('\n');
+    f.nightFrom.value = hh(CONFIG.night.from); f.nightTo.value = hh(CONFIG.night.to);
+    $('#cdRows').innerHTML = CONFIG.countdowns.map(dateRow).join('');
+    $('#evRows').innerHTML = CONFIG.events.map(dateRow).join('');
+  } catch (e) { console.warn(e); } // bad saved settings: still open, so Reset is reachable
+  $('#json').value = JSON.stringify(pick(CONFIG), null, 2);
+  $('#set').showModal();
+};
+$('#set').onclick = e => {
+  if (e.target.dataset.add) $('#' + e.target.dataset.add).insertAdjacentHTML('beforeend', dateRow());
+  if (e.target.classList.contains('del')) e.target.closest('.drow').remove();
+};
+$('#cancelBtn').onclick = () => $('#set').close();
+$('#resetBtn').onclick = () => { if (confirm('Put everything back to the original settings?')) { localStorage.removeItem('settings'); location.reload(); } };
+$('#copyJson').onclick = () => navigator.clipboard.writeText($('#json').value).then(() => alert('Copied! Now paste it into ChatGPT or Claude.'), () => { $('#json').select(); alert('Press and hold the text, then tap Copy.'); });
+$('#applyJson').onclick = () => {
+  const t = $('#json').value, json = t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1); // tolerate AI chatter around it
+  try { const s = JSON.parse(json); if (typeof s !== 'object' || !s) throw 0; saveAndReload({ ...pick(CONFIG), ...s }); }
+  catch { alert("That doesn't look like settings. Paste the AI's answer, from the first { to the last }."); }
+};
+$('#setF').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target.elements, btn = $('#saveBtn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const s = { ...CONFIG }, city = f.city.value.trim() || CONFIG.city;
+    if (city !== CONFIG.city) { const g = await geo(city); Object.assign(s, { city, lat: g.latitude, lon: g.longitude }); }
+    s.clocks = await Promise.all([0, 1, 2].map(async i => {
+      const old = CONFIG.clocks[i], name = f['clock' + i].value.trim() || old?.city;
+      return old && name === old.city ? old : { city: name, tz: (await geo(name)).timezone };
+    }));
+    s.stocks = lines(f.stocks.value).map(l => { const [n, t] = splitLast(l, ','); return [n, (t || n).toUpperCase()]; });
+    s.links = lines(f.links.value).map(l => {
+      const [n, u] = splitLast(l, ','), url = u || n;
+      return { name: u ? n : url, url: /^https?:\/\//.test(url) ? url : 'https://' + url };
+    }).filter(l => { try { return new URL(l.url).hostname.includes('.'); } catch { return false; } });
+    s.quotes = lines(f.quotes.value).map(l => l.includes('—') ? splitLast(l, '—') : l.includes(' - ') ? splitLast(l, ' - ') : [l, '']);
+    s.countdowns = readRows('cdRows'); s.events = readRows('evRows');
+    s.night = { ...CONFIG.night, from: parseInt(f.nightFrom.value) || 0, to: parseInt(f.nightTo.value) || 0 };
+    saveAndReload(s);
+  } catch (err) { alert(err.message); btn.disabled = false; btn.textContent = 'Save'; }
+};
+
 /* ---------- weather (Open-Meteo, free, no key) ---------- */
 function wxIcon(code, day = 1) {
   if (code === 0) return day ? '☀️' : '🌙';
@@ -285,8 +393,8 @@ $('#aclk').innerHTML = `<svg viewBox="-50 -50 100 100">
 function tick() {
   const n = new Date(), s = n.getSeconds(), m = n.getMinutes() + s / 60, h = n.getHours() % 12 + m / 60;
   [['#hH', h * 30], ['#hM', m * 6], ['#hS', s * 6]].forEach(([id, deg]) => $(id).setAttribute('transform', `rotate(${deg})`));
-  CONFIG.clocks.forEach((c, i) => {
-    const t = n.toLocaleTimeString('en-US', { timeZone: c.tz, hour: '2-digit', minute: '2-digit' });
+  CONFIG.clocks.slice(0, 3).forEach((c, i) => {
+    let t; try { t = n.toLocaleTimeString('en-US', { timeZone: c.tz, hour: '2-digit', minute: '2-digit' }); } catch { t = '--:--'; }
     document.getElementById('c' + i).innerHTML = `<div class="time">${t}</div><div class="city">${esc(c.city)}</div>`;
   });
 }
@@ -296,7 +404,7 @@ tick(); setInterval(tick, 1000);
 tile('quote', 10 * 60e3, () => {
   const day = Math.floor((startOfDay(new Date()) - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
   const [q, who] = CONFIG.quotes[day % CONFIG.quotes.length];
-  return `<div>“${esc(q)}”</div><small class="dim">— ${esc(who)}</small>`;
+  return `<div>“${esc(q)}”</div>${who ? `<small class="dim">— ${esc(who)}</small>` : ''}`;
 });
 tile('net', 30e3, () => {
   const on = navigator.onLine, mb = navigator.connection?.downlink; // Chrome caps this estimate at 10
@@ -304,8 +412,11 @@ tile('net', 30e3, () => {
   return `<small class="dim">connection</small><div style="font-size:1.4rem">${on ? '✓' : '✕'}</div><b>${word}</b>${on && mb ? `<span>${mb >= 10 ? '10+' : mb} Mb/s</span>` : ''}`;
 });
 addEventListener('online', () => location.reload());
-$('#links').innerHTML = CONFIG.links.map(l =>
-  `<a href="${esc(l.url)}" target="_blank" title="${esc(l.name)}"><img src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(new URL(l.url).hostname)}" alt="${esc(l.name)}"></a>`).join('');
+$('#links').innerHTML = CONFIG.links.map(l => {
+  try { const u = new URL(l.url); if (!/^https?:$/.test(u.protocol)) return '';
+    return `<a href="${esc(u.href)}" target="_blank" title="${esc(l.name)}"><img src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(u.hostname)}" alt="${esc(l.name)}"></a>`;
+  } catch { return ''; }
+}).join('');
 
 /* ---------- agenda + countdowns (computed on the tablet) ---------- */
 tile('ag', 10 * 60e3, () => {
