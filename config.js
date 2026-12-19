@@ -5,13 +5,10 @@ const CONFIG = {
   clocks: [
     { city: 'Evansville', tz: 'America/Chicago' },
   ],
-  links: [
-    { name: 'YouTube', url: 'https://youtube.com' },
-    { name: 'X',       url: 'https://x.com' },
-    { name: 'Amazon',  url: 'https://amazon.com' },
-    { name: 'Yahoo',   url: 'https://yahoo.com' },
+  indexes: [ // the two market charts
+    { name: 'S&P 500', symbol: '^GSPC' },
+    { name: 'Nasdaq',  symbol: '^IXIC' },
   ],
-  index: { name: 'S&P 500', symbol: '^GSPC' },
   stocks: [ // [display name, ticker]
     ['AT&T','T'], ['Coca-Cola','KO'], ['Tesla','TSLA'], ['Walmart','WMT'], ['Apple','AAPL'],
     ['Disney','DIS'], ['Google','GOOGL'], ['Bank of America','BAC'], ['Amazon','AMZN'], ['Nvidia','NVDA'], ['Meta','META'],
@@ -19,7 +16,10 @@ const CONFIG = {
   events: [ // extra agenda items. date: 'MM-DD' repeats every year, 'YYYY-MM-DD' is one time
     // { name: "Mom's Birthday", date: '04-12' },
   ],
-  newsFeed: 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en',
+  news: [ // one column each
+    { name: 'National', feed: 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en' },
+    { name: 'Local',    feed: 'https://news.google.com/rss/search?q=(site:14news.com OR site:courierpress.com OR site:tristatehomepage.com OR site:wevv.com) when:3d&hl=en-US&gl=US&ceid=US:en' },
+  ],
   proxy: 'https://dad-board.capeboys.workers.dev', // Cloudflare Worker: stocks, news and Google Calendar
   night: { from: 23, to: 6, dim: 0.85 }, // dim the screen 11pm–6am
 };

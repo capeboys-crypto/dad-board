@@ -164,18 +164,13 @@ function tick() {
   CONFIG.clocks.forEach((c, i) => {
     const el = document.getElementById('c' + i); if (!el) return;
     let t; try { t = n.toLocaleTimeString('en-US', { timeZone: c.tz, hour: '2-digit', minute: '2-digit' }); } catch { t = '--:--'; }
-    el.innerHTML = `<div class="time">${t}</div><div class="city">${esc(c.city)}</div>`;
+    const date = n.toLocaleDateString('en-US', { timeZone: c.tz, weekday: 'long', month: 'long', day: 'numeric' });
+    el.innerHTML = `<div class="time">${t}</div><div class="city">${esc(c.city)} · ${date}</div>`;
   });
 }
 tick(); setInterval(tick, 1000);
 
-/* ---------- links ---------- */
 addEventListener('online', () => location.reload());
-$('#links').innerHTML = CONFIG.links.map(l => {
-  try { const u = new URL(l.url); if (!/^https?:$/.test(u.protocol)) return '';
-    return `<a href="${esc(u.href)}" target="_blank" title="${esc(l.name)}"><img src="https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(u.hostname)}" alt="${esc(l.name)}"></a>`;
-  } catch { return ''; }
-}).join('');
 
 /* ---------- agenda (holidays computed on the tablet + Google Calendar) ---------- */
 // Google Calendar events, fetched by the proxy (see README). If anything goes wrong we just skip them.
@@ -217,13 +212,13 @@ const yahoo = async (sym, interval) => {
   return j.chart.result[0];
 };
 const change = m => { const p = m.regularMarketPrice, pc = m.chartPreviousClose ?? m.previousClose, ch = p - pc; return { p, ch, pct: ch / pc * 100, cls: ch >= 0 ? 'up' : 'down', sign: ch >= 0 ? '+' : '' }; };
-tile('spx', 5 * 60e3, async () => {
-  const r = await yahoo(CONFIG.index.symbol, '5m'), c = change(r.meta), pc = r.meta.chartPreviousClose ?? r.meta.previousClose;
+CONFIG.indexes.slice(0, 2).forEach((ix, n) => tile('idx' + n, 5 * 60e3, async () => {
+  const r = await yahoo(ix.symbol, '5m'), c = change(r.meta), pc = r.meta.chartPreviousClose ?? r.meta.previousClose;
   const pts = r.indicators.quote[0].close.filter(v => v != null).map(v => (v / pc - 1) * 100);
-  return `<div class="row between"><b>${esc(CONFIG.index.name)}</b><b class="${c.cls}">${c.sign}${c.ch.toFixed(2)} (${c.sign}${c.pct.toFixed(2)}%)</b></div>
-    <div class="${c.cls}" style="flex:1;display:flex;min-height:0;padding:.4rem 0">${pts.length > 1 ? lineSvg(pts, { stretch: true, zero: true }) : ''}</div>
-    <small class="dim">${c.p.toLocaleString('en-US', { maximumFractionDigits: 2 })} · today</small>`;
-});
+  return `<div class="idx row between"><b>${esc(ix.name)}</b><span class="pct ${c.cls}">${c.sign}${c.pct.toFixed(2)}%</span></div>
+    <div class="${c.cls}" style="flex:1;display:flex;min-height:0;padding:.3rem 0">${pts.length > 1 ? lineSvg(pts, { stretch: true, zero: true }) : ''}</div>
+    <small class="dim">${c.p.toLocaleString('en-US', { maximumFractionDigits: 2 })} <span class="${c.cls}">${c.sign}${c.ch.toFixed(2)}</span></small>`;
+}));
 tile('stk', 5 * 60e3, async () => {
   if (!CONFIG.proxy) await proxied('');
   const rows = await Promise.all(CONFIG.stocks.map(async ([name, sym]) => {
@@ -234,14 +229,22 @@ tile('stk', 5 * 60e3, async () => {
   }));
   return `<div class="row between" style="margin-bottom:.4rem"><h2>Stocks · today</h2><small class="dim">Change&nbsp;&nbsp;&nbsp;Last</small></div><table>${rows.join('')}</table>`;
 });
-tile('news', 15 * 60e3, async () => {
-  const xml = new DOMParser().parseFromString(await (await proxied(CONFIG.newsFeed)).text(), 'text/xml');
-  return [...xml.querySelectorAll('item')].slice(0, 10).map(it => {
+async function headlines(feed) {
+  const xml = new DOMParser().parseFromString(await (await proxied(feed)).text(), 'text/xml');
+  return [...xml.querySelectorAll('item')].slice(0, 8).map(it => {
     const g = t => it.querySelector(t)?.textContent || '', src = g('source'), link = g('link');
     let title = g('title'); if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
     const when = new Date(g('pubDate')).toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' });
     return `<a ${link.startsWith('https://') ? `href="${esc(link)}" target="_blank"` : ''}><b>${esc(title)}</b><small class="dim">${when} · ${esc(src)}</small></a>`;
   }).join('');
+}
+tile('news', 15 * 60e3, async () => {
+  if (!CONFIG.proxy) await proxied('');
+  const cols = await Promise.all(CONFIG.news.map(async n => {
+    let body; try { body = await headlines(n.feed); } catch { body = '<p class="dim">Couldn\'t load right now</p>'; }
+    return `<div class="col"><h2>${esc(n.name)}</h2>${body}</div>`;
+  }));
+  return cols.join('');
 });
 
 /* ---------- always-on display behaviour ---------- */
