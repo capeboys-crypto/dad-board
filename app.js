@@ -229,19 +229,32 @@ tile('stk', 5 * 60e3, async () => {
   }));
   return `<div class="row between" style="margin-bottom:.4rem"><h2>Stocks · today</h2><small class="dim">Change&nbsp;&nbsp;&nbsp;Last</small></div><table>${rows.join('')}</table>`;
 });
-async function headlines(feed) {
+// Read a Google News feed into simple story objects
+async function stories(feed) {
   const xml = new DOMParser().parseFromString(await (await proxied(feed)).text(), 'text/xml');
-  return [...xml.querySelectorAll('item')].slice(0, 20).map(it => {
-    const g = t => it.querySelector(t)?.textContent || '', src = g('source'), link = g('link');
+  return [...xml.querySelectorAll('item')].map(it => {
+    const g = t => it.querySelector(t)?.textContent || '', src = g('source');
     let title = g('title'); if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
-    const when = new Date(g('pubDate')).toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' });
-    return `<a ${link.startsWith('https://') ? `href="${esc(link)}" target="_blank"` : ''}><b>${esc(title)}</b><small class="dim">${when} · ${esc(src)}</small></a>`;
-  }).join('');
+    return { title, src, srcUrl: it.querySelector('source')?.getAttribute('url') || '', link: g('link'), date: new Date(g('pubDate')) };
+  });
+}
+const siteFeed = site => `https://news.google.com/rss/search?q=site:${site} when:3d&hl=en-US&gl=US&ceid=US:en`;
+async function headlines(n) {
+  let list;
+  if (n.sites) { // a few from each local site, skipping stories other stations republished there
+    const per = await Promise.all(n.sites.map(site => stories(siteFeed(site))
+      .then(s => s.filter(x => x.srcUrl.includes(site)).slice(0, 7), () => [])));
+    list = per.flat().sort((a, b) => b.date - a.date);
+  } else list = await stories(n.feed);
+  return list.slice(0, 20).map(s => {
+    const when = s.date.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' });
+    return `<a ${s.link.startsWith('https://') ? `href="${esc(s.link)}" target="_blank"` : ''}><b>${esc(s.title)}</b><small class="dim">${when} · ${esc(s.src)}</small></a>`;
+  }).join('') || '<p class="dim">No stories right now</p>';
 }
 tile('news', 15 * 60e3, async () => {
   if (!CONFIG.proxy) await proxied('');
   const cols = await Promise.all(CONFIG.news.map(async n => {
-    let body; try { body = await headlines(n.feed); } catch { body = '<p class="dim">Couldn\'t load right now</p>'; }
+    let body; try { body = await headlines(n); } catch { body = '<p class="dim">Couldn\'t load right now</p>'; }
     return `<div class="col"><h2>${esc(n.name)}</h2>${body}</div>`;
   }));
   return cols.join('');

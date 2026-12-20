@@ -18,7 +18,8 @@ const CONFIG = {
   ],
   news: [ // one column each
     { name: 'National', feed: 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en' },
-    { name: 'Local',    feed: 'https://news.google.com/rss/search?q=(site:14news.com OR site:courierpress.com OR site:tristatehomepage.com OR site:wevv.com) when:3d&hl=en-US&gl=US&ceid=US:en' },
+    // Local: up to 7 recent stories from each site, mixed newest first (via Google News)
+    { name: 'Local', sites: ['14news.com', 'courierpress.com', 'tristatehomepage.com'] },
   ],
   proxy: 'https://dad-board.capeboys.workers.dev', // Cloudflare Worker: stocks, news and Google Calendar
   night: { from: 23, to: 6, dim: 0.85 }, // dim the screen 11pm–6am
