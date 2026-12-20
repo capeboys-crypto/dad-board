@@ -231,7 +231,7 @@ tile('stk', 5 * 60e3, async () => {
 });
 async function headlines(feed) {
   const xml = new DOMParser().parseFromString(await (await proxied(feed)).text(), 'text/xml');
-  return [...xml.querySelectorAll('item')].slice(0, 8).map(it => {
+  return [...xml.querySelectorAll('item')].slice(0, 20).map(it => {
     const g = t => it.querySelector(t)?.textContent || '', src = g('source'), link = g('link');
     let title = g('title'); if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
     const when = new Date(g('pubDate')).toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' });
