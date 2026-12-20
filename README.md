@@ -37,7 +37,7 @@ To get `config.js` (or any file): on github.com, open **dad-board**, click the f
 3. Select everything (**Ctrl+A**), paste (**Ctrl+V**), and click the green **Commit changes** button twice.
 4. If Claude changed more than one file, repeat for each one.
 
-**4. See it on the tablet:** wait about 2–5 minutes, then close the Board app (swipe it away in recent apps) and open it again. It also refreshes by itself every 6 hours.
+**4. See it on the tablet:** nothing to do. The board checks for changes every 5 minutes and reloads itself. To see it right away, swipe the Board app away in recent apps and open it again.
 
 **Something broke?** On github.com, open the file → **History** → pick the version from before → copy it → paste it back with the pencil, the same way as above. Or tell Claude what went wrong and paste its fix.
 
