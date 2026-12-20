@@ -259,3 +259,16 @@ function night() {
 }
 night(); setInterval(night, 60e3);
 setTimeout(() => location.reload(), 6 * 3600e3); // fresh start every 6h (also picks up your edits)
+
+// Auto-update: every 5 minutes, check GitHub for changed board files and reload if anything changed.
+const BOARD_FILES = ['index.html', 'config.js', 'app.js', 'style.css'];
+const snapshot = async () => (await Promise.all(BOARD_FILES.map(async f => {
+  const r = await fetch(`${f}?check=${Date.now()}`, { cache: 'no-store' });
+  if (!r.ok) throw Error(f + ' ' + r.status);
+  return r.text();
+}))).join('\n');
+let loadedFiles = null;
+snapshot().then(s => { loadedFiles = s; }, () => {});
+setInterval(async () => {
+  try { const s = await snapshot(); if (loadedFiles === null) loadedFiles = s; else if (s !== loadedFiles) location.reload(); } catch {}
+}, 5 * 60e3);
