@@ -1,7 +1,12 @@
-// Cloudflare Worker (free): lets the board read stock prices, news and your Google Calendars,
+// Cloudflare Worker (free): lets the board read news feeds and your Google Calendars,
 // which block direct browser requests.
 // Only forwards to the sites below, so it can't be abused as an open proxy.
-const ALLOW = ['query1.finance.yahoo.com', 'news.google.com'];
+const ALLOW = [
+  'feeds.npr.org', 'abcnews.go.com', 'www.cbsnews.com', 'feeds.nbcnews.com',   // national news
+  'www.14news.com', 'www.tristatehomepage.com',                                  // local news
+  'www.espn.com', 'www.cbssports.com', 'sports.yahoo.com',                       // sports
+  'query1.finance.yahoo.com',                                                    // stocks (if added back)
+];
 
 // Only your own board's web page may ask for your calendar events.
 // (Your board is at https://<github-username>.github.io/dad-board/ so this is just the first part.)

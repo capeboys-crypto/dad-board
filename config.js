@@ -5,23 +5,28 @@ const CONFIG = {
   clocks: [
     { city: 'Evansville', tz: 'America/Chicago' },
   ],
-  indexes: [ // the two market charts
-    { name: 'S&P 500', symbol: '^GSPC' },
-    { name: 'Nasdaq',  symbol: '^IXIC' },
-  ],
-  stocks: [ // [display name, ticker]
-    ['AT&T','T'], ['Coca-Cola','KO'], ['Tesla','TSLA'], ['Walmart','WMT'], ['Apple','AAPL'],
-    ['Disney','DIS'], ['Google','GOOGL'], ['Bank of America','BAC'], ['Amazon','AMZN'], ['Nvidia','NVDA'], ['Meta','META'],
-  ],
   events: [ // extra agenda items. date: 'MM-DD' repeats every year, 'YYYY-MM-DD' is one time
     // { name: "Mom's Birthday", date: '04-12' },
   ],
-  news: [ // one column each
-    { name: 'National', feed: 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en' },
-    // Local: up to 7 recent stories from each site, mixed newest first (via Google News)
-    { name: 'Local', sites: ['14news.com', 'courierpress.com', 'tristatehomepage.com'] },
+  // News columns. Each mixes its sources, newest first, up to 20 stories.
+  // A new source's website must also be added to ALLOW in worker.js (Cloudflare).
+  news: [
+    { name: 'National', sources: [
+      { name: 'NPR',      feed: 'https://feeds.npr.org/1001/rss.xml' },
+      { name: 'ABC News', feed: 'https://abcnews.go.com/abcnews/topstories' },
+      { name: 'CBS News', feed: 'https://www.cbsnews.com/latest/rss/main' },
+      { name: 'NBC News', feed: 'https://feeds.nbcnews.com/nbcnews/public/news' },
+    ] },
+    { name: 'Local', sources: [
+      { name: '14 News',         feed: 'https://www.14news.com/arc/outboundfeeds/rss/?outputType=xml' },
+      { name: 'Eyewitness News', feed: 'https://www.tristatehomepage.com/feed/' },
+    ] },
+    { name: 'Sports', sources: [
+      { name: 'ESPN',         feed: 'https://www.espn.com/espn/rss/news' },
+      { name: 'CBS Sports',   feed: 'https://www.cbssports.com/rss/headlines/' },
+    ] },
   ],
-  proxy: 'https://dad-board.capeboys.workers.dev', // Cloudflare Worker: stocks, news and Google Calendar
+  proxy: 'https://dad-board.capeboys.workers.dev', // Cloudflare Worker: news feeds and Google Calendar
   night: { from: 23, to: 6, dim: 0.85 }, // dim the screen 11pm–6am
 };
 /* ================================================= */

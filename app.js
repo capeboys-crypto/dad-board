@@ -7,7 +7,11 @@ const r0 = n => Math.round(n);
 function tile(id, ms, load) {
   const el = document.getElementById(id);
   const go = async () => {
-    try { el.innerHTML = await load(); el.dataset.ok = 1; }
+    try {
+      const keep = [...el.querySelectorAll('.scroll')].map(s => s.scrollTop); // keep scroll position across refreshes
+      el.innerHTML = await load(); el.dataset.ok = 1;
+      el.querySelectorAll('.scroll').forEach((s, i) => { s.scrollTop = keep[i] || 0; });
+    }
     catch (e) { console.warn(id, e); if (!el.dataset.ok) el.innerHTML = `<p class="dim">${esc(e.message)}</p>`; }
   };
   go(); setInterval(go, ms);
@@ -15,7 +19,7 @@ function tile(id, ms, load) {
 
 async function proxied(url) {
   if (!CONFIG.proxy) throw Error('Needs the free proxy (see README)');
-  const r = await fetch(CONFIG.proxy + '?url=' + encodeURIComponent(url));
+  const r = await fetch(CONFIG.proxy + '?url=' + encodeURIComponent(url), { cache: 'no-store' });
   if (!r.ok) throw Error('Error ' + r.status);
   return r;
 }
@@ -203,59 +207,42 @@ tile('ag', 10 * 60e3, async () => {
   const when = e => e.allDay ? 'All day' : clock12(e.from) + (e.to - e.from > 0 ? ' – ' + clock12(e.to) : '');
   return `<div class="today">${calBox(t0)}<div><h2>Agenda</h2><small>${t0.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</small></div></div>
     ${today.length ? '' : '<small class="dim" style="margin-bottom:.3rem">Nothing else today</small>'}
-    <ul>${up.map(e => `<li>${calBox(e.date)}<div>${esc(e.name)}<br><small class="dim">${daysUntil(e.date) === 0 ? 'Today · ' : ''}${when(e)}</small></div></li>`).join('')}</ul>`;
+    <ul class="scroll">${up.map(e => `<li>${calBox(e.date)}<div>${esc(e.name)}<br><small class="dim">${daysUntil(e.date) === 0 ? 'Today · ' : ''}${when(e)}</small></div></li>`).join('')}</ul>`;
 });
 
-/* ---------- markets + news (need the proxy) ---------- */
-const yahoo = async (sym, interval) => {
-  const j = await (await proxied(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=${interval}`)).json();
-  return j.chart.result[0];
-};
-const change = m => { const p = m.regularMarketPrice, pc = m.chartPreviousClose ?? m.previousClose, ch = p - pc; return { p, ch, pct: ch / pc * 100, cls: ch >= 0 ? 'up' : 'down', sign: ch >= 0 ? '+' : '' }; };
-CONFIG.indexes.slice(0, 2).forEach((ix, n) => tile('idx' + n, 5 * 60e3, async () => {
-  const r = await yahoo(ix.symbol, '5m'), c = change(r.meta), pc = r.meta.chartPreviousClose ?? r.meta.previousClose;
-  const pts = r.indicators.quote[0].close.filter(v => v != null).map(v => (v / pc - 1) * 100);
-  return `<div class="idx row between"><b>${esc(ix.name)}</b><span class="pct ${c.cls}">${c.sign}${c.pct.toFixed(2)}%</span></div>
-    <div class="${c.cls}" style="flex:1;display:flex;min-height:0;padding:.3rem 0">${pts.length > 1 ? lineSvg(pts, { stretch: true, zero: true }) : ''}</div>
-    <small class="dim">${c.p.toLocaleString('en-US', { maximumFractionDigits: 2 })} <span class="${c.cls}">${c.sign}${c.ch.toFixed(2)}</span></small>`;
-}));
-tile('stk', 5 * 60e3, async () => {
-  if (!CONFIG.proxy) await proxied('');
-  const rows = await Promise.all(CONFIG.stocks.map(async ([name, sym]) => {
-    try {
-      const c = change((await yahoo(sym, '1d')).meta);
-      return `<tr><td>${esc(name)}</td><td class="${c.cls}">${c.ch >= 0 ? '▲' : '▼'} ${Math.abs(c.ch).toFixed(2)} (${c.sign}${c.pct.toFixed(2)}%)</td><td>${c.p.toFixed(2)}</td></tr>`;
-    } catch { return `<tr><td>${esc(name)}</td><td class="dim">—</td><td></td></tr>`; }
-  }));
-  return `<div class="row between" style="margin-bottom:.4rem"><h2>Stocks · today</h2><small class="dim">Change&nbsp;&nbsp;&nbsp;Last</small></div><table>${rows.join('')}</table>`;
-});
-// Read a Google News feed into simple story objects
-async function stories(feed) {
-  const xml = new DOMParser().parseFromString(await (await proxied(feed)).text(), 'text/xml');
-  return [...xml.querySelectorAll('item')].map(it => {
-    const g = t => it.querySelector(t)?.textContent || '', src = g('source');
-    let title = g('title'); if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
-    return { title, src, srcUrl: it.querySelector('source')?.getAttribute('url') || '', link: g('link'), date: new Date(g('pubDate')) };
-  });
+/* ---------- news (National, Local, Sports) ---------- */
+// Fetch a feed: straight from the site if it allows it, otherwise through the Cloudflare proxy.
+async function feedText(url) {
+  try { const r = await fetch(url, { cache: 'no-store' }); if (r.ok) return await r.text(); } catch {}
+  return (await proxied(url)).text();
 }
-const siteFeed = site => `https://news.google.com/rss/search?q=site:${site} when:3d&hl=en-US&gl=US&ceid=US:en`;
-async function headlines(n) {
-  let list;
-  if (n.sites) { // a few from each local site, skipping stories other stations republished there
-    const per = await Promise.all(n.sites.map(site => stories(siteFeed(site))
-      .then(s => s.filter(x => x.srcUrl.includes(site)).slice(0, 7), () => [])));
-    list = per.flat().sort((a, b) => b.date - a.date);
-  } else list = await stories(n.feed);
-  return list.slice(0, 20).map(s => {
+// Some feeds double-encode characters (&amp;#39;). Decode once; esc() re-escapes on display.
+const decode = s => { const t = document.createElement('textarea'); t.innerHTML = s; return t.value; };
+// Read an RSS feed into simple story objects
+async function stories(src) {
+  const xml = new DOMParser().parseFromString(await feedText(src.feed), 'text/xml');
+  return [...xml.querySelectorAll('item')].map(it => {
+    const g = t => it.getElementsByTagName(t)[0]?.textContent?.trim() || '';
+    return { title: decode(g('title')), link: g('link'), src: src.name, date: new Date(g('pubDate') || g('dc:date')) };
+  }).filter(s => s.title && !isNaN(s.date));
+}
+const NEWS_MAX = 20;
+async function headlines(col) {
+  // newest from each source, so no one source crowds out the others; then all mixed newest first
+  const per = Math.ceil(NEWS_MAX / col.sources.length) + 2;
+  const lists = await Promise.all(col.sources.map(s => stories(s).then(l => l.sort((a, b) => b.date - a.date).slice(0, per), () => [])));
+  const list = lists.flat().sort((a, b) => b.date - a.date).slice(0, NEWS_MAX);
+  if (!list.length) throw Error('none');
+  return list.map(s => {
     const when = s.date.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric' });
     return `<a ${s.link.startsWith('https://') ? `href="${esc(s.link)}" target="_blank"` : ''}><b>${esc(s.title)}</b><small class="dim">${when} · ${esc(s.src)}</small></a>`;
-  }).join('') || '<p class="dim">No stories right now</p>';
+  }).join('');
 }
-tile('news', 15 * 60e3, async () => {
-  if (!CONFIG.proxy) await proxied('');
+tile('news', 5 * 60e3, async () => {
+  const now = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const cols = await Promise.all(CONFIG.news.map(async n => {
-    let body; try { body = await headlines(n); } catch { body = '<p class="dim">Couldn\'t load right now</p>'; }
-    return `<div class="col"><h2>${esc(n.name)}</h2>${body}</div>`;
+    let body; try { body = await headlines(n); } catch { body = '<p class="dim">Couldn\'t load right now. Will try again in a few minutes.</p>'; }
+    return `<div class="col scroll"><div class="head"><h2>${esc(n.name)}</h2><small class="dim">Updated ${now}</small></div>${body}</div>`;
   }));
   return cols.join('');
 });
